@@ -1,17 +1,129 @@
-# MAVERICK AI V2
+<div align="center">
 
-**Document intelligence — local Windows application**
+# MAVERICK AI
 
-This is a separate, upgraded frontend and Python service for the existing MAVERICK AI project. It does not overwrite the old frontend, reset Qdrant, or edit your n8n workflows. It supports the original published n8n AI Agent and also offers two retrieval modes that perform evidence retrieval in Python so they can display the actual returned sources.
+### Ask. Discover. Understand.
 
-## 1. Start the application
+**A local RAG-powered document intelligence platform with n8n workflows, a custom chat interface, and evidence-backed retrieval.**
 
-1. Stop the original MAVERICK frontend with `Ctrl+C` in its PowerShell window (both apps default to port 8080). Keep Docker Desktop running. Confirm `rag-n8n` and `rag-qdrant` are running with `docker ps`.
-2. Extract this ZIP to a new folder, for example `Desktop\Maverick-AI-V2`. Do not overwrite V1.
-3. Double-click `START-MAVERICK.bat`. Python 3.11 or 3.12 and internet access for the first dependency installation are recommended. The script creates a local `.venv` and installs three libraries when needed.
-4. Open **http://127.0.0.1:8080** if the browser does not open automatically. Create your owner username and a password of at least 10 characters. Do not reuse an important account password.
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![n8n](https://img.shields.io/badge/n8n-Workflow%20Automation-EA4B71?logo=n8n&logoColor=white)
+![Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=google&logoColor=white)
+![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20Search-DC3655)
+![Docker](https://img.shields.io/badge/Docker-Local%20Services-2496ED?logo=docker&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-Chat%20History-003B57?logo=sqlite&logoColor=white)
+![Status](https://img.shields.io/badge/Status-Local%20Prototype-0D9488)
 
-Alternatively use PowerShell from the extracted folder:
+[Overview](#overview) • [Architecture](#architecture) • [Quick start](#quick-start) • [Features](#features) • [Demo](#demo) • [Testing](#testing)
+
+</div>
+
+## Overview
+
+MAVERICK AI turns text-based PDFs into a searchable knowledge base and provides a conversational interface for asking questions, exploring concepts and requesting document summaries. Rather than relying solely on an LLM's general knowledge, it retrieves relevant document chunks and supplies them as context for answer generation.
+
+The project began as a no-code n8n RAG chatbot and evolved into a hybrid application with a Python backend, local accounts, document management and a custom web interface. The original n8n AI Agent remains available alongside direct retrieval modes.
+
+## Features
+
+| Area | Capabilities |
+|---|---|
+| Document ingestion | Direct PDF upload, drag-and-drop, extraction, chunking and embedding |
+| Retrieval | Qdrant cosine similarity search, Gemini generation, conversational context |
+| Evidence | Expandable retrieved excerpts, filenames and page numbers where available |
+| Chat experience | Sanitized Markdown, thinking indicator, copy and regenerate latest answer |
+| Conversation management | Search titles, rename, delete and export chats as Markdown |
+| Knowledge management | Inspect stored chunks and remove document vectors |
+| Local accounts | Password hashing, server-side sessions, owner-managed private accounts |
+| Interface | Responsive design, dark/light themes |
+
+Source cards show actual retrieved context in direct retrieval modes; they do not guarantee every generated claim is correct. The n8n mode does not expose independently verified source cards. This is a local prototype, not a production-secure multi-tenant system.
+
+## Architecture
+
+![MAVERICK AI architecture](docs/architecture.svg)
+
+### Original n8n pipelines
+
+```mermaid
+flowchart LR
+    F[PDF Form Trigger] --> Q[Qdrant: Insert Documents]
+    L[Default Data Loader] -. Document .-> Q
+    T[Recursive Character Text Splitter] -. Splitter .-> L
+    E[Gemini Embeddings] -. Embedding .-> Q
+```
+
+```mermaid
+flowchart LR
+    C[Chat Trigger] --> A[AI Agent]
+    M[Gemini Chat Model] -. Model .-> A
+    S[Simple Memory] -. Memory .-> A
+    S -. Previous session .-> C
+    Q[Qdrant Retrieval Tool] -. Tool .-> A
+    E[Gemini Embeddings] -. Embedding .-> Q
+```
+
+### Operating modes
+
+| Mode | Answer generation | Knowledge base | Access |
+|---|---|---|---|
+| Existing n8n | Published n8n AI Agent | `rag_documents` | Owner |
+| Shared retrieval | Python + Gemini | `rag_documents` | Owner |
+| Private workspace | Python + Gemini | Separate collection per account | Owner and private users |
+
+Direct ingestion writes extracted text and vectors to Qdrant; raw PDF files are not retained by V2. In direct retrieval modes, up to five retrieved chunks are supplied to Gemini. A broad summary may therefore not cover every document or page.
+
+### Retrieval configuration
+
+- Embedding model: `gemini-embedding-001`, default 3072 dimensions
+- Vector similarity: cosine distance
+- V2 text chunking: 1000 characters, 200-character overlap, page-level metadata
+- Chat model: configurable Gemini model (default in V2: `gemini-3.5-flash-lite`, subject to API availability)
+
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | HTML, CSS, vanilla JavaScript |
+| Backend | Python HTTP server |
+| Workflow automation | n8n |
+| AI | Google Gemini chat and embeddings APIs |
+| Vector database | Qdrant |
+| Local state | SQLite |
+| PDF parsing | pypdf |
+| Markdown | markdown-it-py and Bleach |
+| Local infrastructure | Docker Compose |
+
+## Quick start
+
+**Prerequisites:** Python 3.11 or 3.12 recommended, Docker Desktop, Git, and a Google AI Studio API key for direct modes. Internet access is required for dependency installation and Gemini requests.
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/gauravmes9a11-alt/Maverick-AI.git
+cd Maverick-AI
+```
+
+For a private repository, authenticate with an authorized GitHub account.
+
+### 2. Start local infrastructure
+
+For a fresh installation only:
+
+```powershell
+docker compose up -d
+docker compose ps
+```
+
+- n8n: http://localhost:5678
+- Qdrant: http://localhost:6333/dashboard
+
+**Already using n8n/Qdrant?** Keep your original Compose project and its volumes. Do not start a second copy using the same ports/container names, or run `docker compose down -v`. The included Compose file uses floating image tags as in the original setup; exact installed versions can vary.
+
+### 3. Run MAVERICK
+
+On Windows, run `START-MAVERICK.bat` or use PowerShell:
 
 ```powershell
 python -m venv .venv
@@ -19,94 +131,68 @@ python -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-No activation or npm installation is needed. Keep the terminal open. The server listens on loopback only. If 8080 is occupied, stop V1 or set `$env:MAV_PORT = '8081'` in the same PowerShell before starting V2 (use the printed URL).
+Open http://127.0.0.1:8080 and create a local owner account.
 
-## 2. Choose a knowledge mode in Connection settings
+### 4. Configure the backend
 
-| Mode | Collection | How answers are generated | Sources | Access |
-|---|---|---|---|---|
-| Existing n8n chatbot | `rag_documents` | Existing n8n AI Agent | Model-reported citations only, if available | Owner only |
-| Shared collection / verified retrieval | `rag_documents` | Python retrieves from Qdrant; Gemini generates the response | Actual retrieved excerpts and page/file metadata, when present | Owner only |
-| Private collection / verified retrieval | Separate collection per account | Python retrieves from Qdrant; Gemini generates the response | Actual retrieved excerpts and page/file metadata for V2 uploads | Owner and private users |
+For the quickest fresh setup, select **Private collection · verified retrieval** in Connection settings, configure your own Gemini key and upload a text-based PDF. This mode does not require importing n8n workflows.
 
-“Verified retrieval” means the displayed source cards come from the actual vector search, **not** that every sentence generated by Gemini is fact-checked. An answer can still be wrong or incomplete. A maximum of five retrieved chunks is used, so a summary may not cover all pages or documents.
+To use the original n8n implementation, create/import the ingestion and chat workflows, configure credentials and publish both. See [workflow setup](workflows/README.md). Paste the production chat URL (and optionally the form URL) in the app's Connection settings. Select the existing n8n mode.
 
-### Option A — Continue using your existing n8n workflow (fastest)
+To reuse a compatible existing `rag_documents` collection and inspect actual source excerpts, use **Shared collection · verified retrieval** with the same embedding model.
 
-- Open Connection settings. Choose **Existing n8n chatbot · shared collection**.
-- Paste the published Chat URL from your `When chat message received` node. It should look like `http://localhost:5678/webhook/<id>/chat`. Keep your workflow published. Use non-streaming / When Last Node Finishes mode.
-- Optionally paste the published PDF form URL from the ingestion workflow: `http://localhost:5678/form/<id>`.
-- Save and ask `Who are you?` or a question about an existing document. No new Gemini API key entry is required for n8n chat itself because your credentials are already in n8n.
-- To upload PDFs directly from V2 (rather than open the n8n form), configure the existing Gemini key as described below. New direct uploads are written to `rag_documents` using the `content` and `metadata` payload fields expected by typical n8n/LangChain Qdrant stores. If your old workflow uses custom payload fields, configure those to match or use the verified retrieval mode.
-- V2 does not make the old n8n workflow private. Do not share its chat/form URLs with untrusted users.
+For full setup, troubleshooting, feature limits and security notes, see [Setup guide](docs/SETUP.md).
 
-### Option B — Citations for the existing knowledge base
+## Demo
 
-Choose **Shared collection · verified retrieval** and configure your Gemini key. It reads your existing `rag_documents` collection directly, without using the n8n AI Agent for answers. Old documents may have missing filenames/page metadata. They are not silently invented; unknown filenames appear as `Unknown source`.
+### Owner account setup
 
-### Option C — Private mode (recommended for multiple local accounts)
+<img src="screenshots/owner-setup.webp" alt="MAVERICK AI V2 first-run owner account screen" width="420">
 
-Choose **Private collection · verified retrieval**, configure the Gemini key, and upload PDFs through the V2 website. A new collection is created on first upload for each user. The old `rag_documents` data is not copied into private accounts automatically. Use this mode for separate knowledge bases. Use Account → Create a private user to create another local account. That user cannot access the owner's chats or shared modes through this app.
+Additional chat, upload, source and workflow screenshots and the recorded demo can be added following the [demo checklist](docs/DEMO.md). The supplied screenshot is from the running V2 first-run interface; no fabricated chatbot results are included.
 
-## 3. Gemini key and models
-
-- In Connection settings, the owner may paste their existing Google AI Studio API key. It is held in server memory, not saved to the browser or SQLite; enter it again after restarting the server. The owner can instead set `GEMINI_API_KEY` in the launch environment. Do not hard-code or commit the key. Non-owner accounts use the configured server key, never receive it, and share its quota/billing.
-- The default chat model for direct generation is `gemini-3.5-flash-lite`, the replacement suggested by your earlier Google API error. If your API does not support it, enter an available tool-independent Gemini text model ID (without `models/`) in settings. The existing n8n mode uses its own configured model.
-- Embedding model: `gemini-embedding-001`, 3072 dimensions, cosine distance. The shared collection must use the same embedding model/dimensions. Do not change them on a populated collection.
-- The PDF text and question/retrieved context are sent to Gemini. API quotas, rate limits and charges may apply. The app has not been tested against your live API or model entitlement.
-
-## 4. V2 features
-
-- **Markdown**: formatted headings, lists, bold, tables and code; Markdown HTML is sanitized on the server. Remote Markdown images are not rendered automatically.
-- **Thinking animation**: three animated dots until the request finishes. This is a waiting indicator, not streaming output.
-- **Copy and regenerate**: copy any AI answer; regenerate/retry the most recent answer. In n8n mode regeneration starts a fresh backend memory session and includes recent conversation context to avoid duplicated turns in the old session.
-- **Chat management**: per-account server-side SQLite history, title search, rename, delete, new chat. Search matches titles. Existing chats remember the mode they were created in; switch modes to continue a chat from another mode.
-- **Export**: downloads the current conversation as a Markdown file, including available source excerpts. Exports are not encrypted.
-- **PDF upload**: drag/drop or pick a PDF directly. The progress indicator shows the reading/processing stage, not a precise percentage. Limits: 15 MB, 100 pages, 240 chunks per upload. New uploads use text extraction with page-level 1000-character chunks and 200-character overlap. Scanned or encrypted PDFs are not supported; OCR them separately first. Uploading the same file again creates a separate document entry. Raw PDFs are not retained by V2; their extracted text and embeddings are stored in Qdrant.
-- **Document management**: list uploaded files with chunk counts, page numbers and a preview. Delete all vectors associated with a V2 upload after confirmation. Older n8n chunks without a document ID appear individually and may be deleted one vector at a time. The list is limited to the first 5,000 points. Deletion does not remove previous chat answers, n8n execution logs, exports, or any original files on your device.
-- **Sources**: verified retrieval modes show actual retrieved text, filenames and one-based pages for V2 uploads. Click a source card to inspect the excerpt. Source IDs `[S1]`, etc., correspond to the retrieved cards. The original n8n mode labels its source references as model-reported because the original workflow does not expose independently verified retrieval metadata to this app.
-- **Accounts**: local login, PBKDF2-SHA256 salted password hashing, server-side sessions, change password, owner-managed user creation, separate collections for private users. Dark/light theme and mobile navigation are included.
-
-## 5. Test it on your laptop
-
-1. In Existing n8n mode ask `Who are you?` and `Summarize the uploaded document.` Confirm a normal formatted reply. Check n8n executions to verify Qdrant is used.
-2. In Private mode upload a small text-based PDF containing a unique fact, e.g. `The project verification code is ORBIT2026.` Ask `What is the project verification code?` Verify the answer and expand the source card to check its text and page.
-3. Ask a follow-up; confirm recent context is retained. Copy a response, regenerate the latest answer, rename the conversation, find it with search, and export it.
-4. Open Manage documents, verify the new entry, then delete a disposable test document and confirm its vectors disappear. Start a new chat and check that the deleted fact is no longer available; do not use an earlier chat with that fact in its history.
-5. Create a disposable private user. Sign out and sign in as that user. Confirm that the owner's chats and documents are absent and shared modes cannot be selected.
-6. Restart V2. Confirm chat history persists. Re-enter the Gemini key unless supplied through the launch environment. Keep Docker volumes intact.
-
-## 6. Important privacy and deployment notes
-
-This is a local prototype, **not a hardened public multi-tenant service**. Qdrant and n8n in the original Docker configuration are unauthenticated/shared local services. Someone with direct access to those ports, the host computer, database files or Docker can bypass the app's login. Do not expose ports 5678, 6333 or 8080 to the internet, use tunnelling, or bind to `0.0.0.0`. Real deployment requires authenticated backend services, TLS, secure secret management, rate limiting, auditing, backups, malware scanning, stronger authorization and a security review.
-
-V2 chat history is in `data/maverick.sqlite3`, unencrypted at rest. Qdrant collections persist in Docker volumes. Keep both protected and back them up before deleting data. Your V1 browser-local chat history is **not migrated** to V2; it stays in the original browser storage. If using multiple accounts on a shared browser, clear the old V1 site data (after exporting or backing up anything needed) before letting others use the machine. The V2 app does not load old V1 chats. Do not upload sensitive documents unless authorized to send extracted text to the cloud AI service.
-
-## 7. Files and troubleshooting
+## Project structure
 
 ```text
-Maverick-AI-V2/
-  START-MAVERICK.bat     Windows launcher
-  app.py                HTTP API, auth, retrieval, document management
-  index.html            Website layout
-  style.css             Responsive styling and animations
-  app.js                Frontend interaction
-  requirements.txt      Python dependencies
-  README.md             Setup and tests
-  tests/test_app.py     Offline integration tests
+Maverick-AI/
+├── app.py                 # Local API, authentication, retrieval and ingestion
+├── app.js                 # Frontend logic
+├── index.html             # Web interface
+├── style.css              # Layout and themes
+├── requirements.txt       # Python dependencies
+├── START-MAVERICK.bat      # Windows launcher
+├── docker-compose.yml     # Fresh n8n/Qdrant environment
+├── tests/                 # Offline integration tests
+├── docs/                  # Architecture, setup and demo guide
+├── workflows/             # Workflow setup and sanitized exports (when added)
+└── screenshots/           # Safe application screenshots
 ```
 
-- Port in use: stop V1 or use the alternate port described above.
-- Cannot reach service: run `docker ps`; open `http://localhost:6333/dashboard`; confirm n8n publication and a non-streaming Chat Trigger. Direct modes also need internet.
-- Model not found: select a supported Gemini model in settings or in your n8n Chat Model node, depending on mode.
-- Invalid collection dimensions: verify Qdrant collection size is 3072; do not delete existing collections as a troubleshooting shortcut.
-- Empty PDF: check that text can be selected and copied in a PDF viewer.
-- Legacy docs without metadata: use new V2 uploads for reliable source cards.
-
-Run the offline tests after dependency installation:
+## Testing
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The supplied integration tests use actual local HTTP, SQLite, PDF extraction and Markdown rendering with simulated Gemini, Qdrant and n8n responses. They passed during packaging. The JavaScript and Python syntax checks passed. An automated browser smoke test was blocked by the packaging environment's browser policy; live services and Windows startup must be verified on your laptop using the checklist above.
+The included integration suite tests local HTTP, SQLite, PDF extraction and Markdown rendering using simulated Gemini, Qdrant and n8n services. Live API availability, browser behavior and Windows setup should be verified separately. See the [demo checklist](docs/DEMO.md) for an end-to-end smoke test.
+
+## Privacy and limitations
+
+- Local-only prototype: n8n, Qdrant and the app bind to loopback. Do not expose the ports or use public tunnels without hardening and a security review.
+- PDF text and retrieved context may be sent to Gemini. Use non-sensitive documents and respect API quotas and costs.
+- Never commit API keys, credentials, private PDFs, local SQLite files, chat logs or Docker volumes.
+- Private collections provide app-level separation, not protection against someone with direct access to the local services or host.
+- Text-based PDFs only; scanned/encrypted PDFs need separate handling. V2 limits uploads to 15 MB, 100 pages and 240 chunks.
+- Retrieval may be incomplete; check answers against original source documents.
+
+## Future scope
+
+- Streaming responses and richer document filters
+- OCR for scanned documents
+- Retrieval evaluation and reranking
+- Production-grade deployment, authentication and security review
+- Broader file format support
+
+---
+
+Built as a practical AI/ML project exploring retrieval-augmented generation, no-code orchestration and full-stack document intelligence.

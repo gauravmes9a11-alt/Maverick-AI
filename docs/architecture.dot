@@ -1,0 +1,17 @@
+digraph Maverick {
+ graph [rankdir=TB, bgcolor="#0B1421", pad="0.35", nodesep="0.42", ranksep="0.55", fontname="DejaVu Sans", labelloc=t, label="MAVERICK AI  /  System architecture", fontsize=22, fontcolor="#E8F5F3", splines=ortho];
+ node [shape=box, style="rounded,filled", color="#3A556C", fillcolor="#132638", fontcolor="#E8F5F3", fontname="DejaVu Sans", fontsize=12, margin="0.18,0.12", penwidth=1.3];
+ edge [color="#7AA7B7", fontcolor="#A8C8D4", fontname="DejaVu Sans", fontsize=10, arrowsize=.7];
+ ui [label="Browser UI\nChat • PDF upload • Sources • History", color="#85E3D2", penwidth=2];
+ api [label="Python HTTP backend\nAuthentication • Session • API routing", color="#85E3D2", penwidth=2];
+ db [label="SQLite\nAccounts & chat history"];
+ legacy [label="Existing n8n mode\nOwner only"];
+ direct [label="Direct retrieval modes\nShared (owner) / private (per account)"];
+ subgraph cluster_n8n { label="n8n  |  Docker"; style="rounded,dashed"; color="#577286"; fontcolor="#A8C8D4"; fontsize=13; agent [label="Chat Trigger → AI Agent\nMemory + retrieval tool"]; form [label="PDF form → Loader → Splitter\nDocument ingestion"]; {rank=same;agent;form;} }
+ upload [label="Direct PDF ingestion\nExtract • Chunk • Embed"];
+ retrieve [label="Vector search\nTop 5 chunks + source metadata"];
+ qdrant [label="Qdrant  |  Docker\n3072-dimensional cosine vectors\nShared or account-specific collections", color="#F29B91"];
+ gemini [label="Google Gemini  |  Cloud API\nText embeddings + answer generation", color="#C2A8F5"];
+ ui -> api [dir=both]; api -> db [dir=both]; api -> legacy; api -> direct; api -> upload; legacy -> agent; direct -> retrieve; agent -> qdrant [dir=both]; agent -> gemini [dir=both]; form -> qdrant; form -> gemini [dir=both]; upload -> qdrant; upload -> gemini [dir=both]; retrieve -> qdrant [dir=both]; retrieve -> gemini [dir=both];
+ {rank=same; db; legacy; direct; upload;} {rank=same; qdrant; gemini;}
+}
